@@ -13,11 +13,10 @@ CREATE TABLE tasks (
   assigned_by INTEGER REFERENCES users(id),
   assigned_to INTEGER REFERENCES users(id),
   client_name VARCHAR(150),
-  topic VARCHAR(150) NOT NULL,
+  task_name VARCHAR(150) NOT NULL,
   description TEXT,
   question_type VARCHAR(50) CHECK (question_type IN ('MCQ','True-False','Fill in the blank','Multiple Select')),
   question_count INTEGER NOT NULL,
-  difficulty VARCHAR(20) CHECK (difficulty IN ('easy','medium','hard')) DEFAULT 'medium',
   priority VARCHAR(20) CHECK (priority IN ('low','medium','high')) DEFAULT 'medium',
   status VARCHAR(30) CHECK (status IN (
     'pending','inprogress','submitted','under_review','approved','changes_needed'

@@ -10,9 +10,11 @@ app.use(express.json());
 
 // ─── ROUTES ──────────────────────────────────────────────
 app.use('/api/auth', require('./routes/auth'));
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/tasks', require('./routes/tasks'));
-
+app.use('/api/tasks', require('./routes/task'));
+app.use('/api/submissions', require('./routes/submissions'));
+app.use('/api/reviews', require('./routes/reviews'));
+app.use('/api/notifications',require('./routes/notifications'));
+app.use('/api/reports',require('./routes/reports'));
 
 // ─── HEALTH CHECK ────────────────────────────────────────
 app.get('/health', async (req, res) => {
@@ -23,7 +25,6 @@ app.get('/health', async (req, res) => {
     res.status(500).json({ status: 'DB connection failed', error: err.message });
   }
 });
-
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
