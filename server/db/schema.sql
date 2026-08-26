@@ -15,7 +15,13 @@ CREATE TABLE tasks (
   client_name VARCHAR(150),
   task_name VARCHAR(150) NOT NULL,
   description TEXT,
-  question_type VARCHAR(50) CHECK (question_type IN ('MCQ','True-False','Fill in the blank','Multiple Select')),
+  question_type VARCHAR(50)[] NOT NULL CHECK (
+    cardinality(question_type) > 0 AND
+    question_type <@ ARRAY[
+      'MCQ','True-False','Fill in the blank','Multiple Select',
+      'Code based MCQs','Concept based MCQs','Senario based MCQs'
+    ]::VARCHAR(50)[]
+  ),
   question_count INTEGER NOT NULL,
   priority VARCHAR(20) CHECK (priority IN ('low','medium','high')) DEFAULT 'medium',
   status VARCHAR(30) CHECK (status IN (

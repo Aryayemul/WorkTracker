@@ -1,9 +1,9 @@
 const taskAssigned = (memberName, task) => ({
-  subject: `New Task Assigned — ${task.task_name} | QTrack`,
+  subject: `New Task Assigned — ${task.task_name} | iMocha`,
   html: `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden">
       <div style="background:#1D9E75;padding:20px 24px">
-        <h2 style="color:#fff;margin:0">QTrack — New Task Assigned</h2>
+        <h2 style="color:#fff;margin:0">iMocha — New Task Assigned</h2>
       </div>
       <div style="padding:24px">
         <p style="font-size:15px">Hi <strong>${memberName}</strong>,</p>
@@ -19,7 +19,7 @@ const taskAssigned = (memberName, task) => ({
           </tr>
           <tr style="background:#f8f8f8">
             <td style="padding:10px 12px;font-weight:600">Question Type</td>
-            <td style="padding:10px 12px">${task.question_type}</td>
+            <td style="padding:10px 12px">${Array.isArray(task.question_type) ? task.question_type.join(', ') : task.question_type}</td>
           </tr>
           <tr>
             <td style="padding:10px 12px;font-weight:600">Total Questions</td>
@@ -39,20 +39,20 @@ const taskAssigned = (memberName, task) => ({
             <td style="padding:10px 12px">${task.description}</td>
           </tr>` : ''}
         </table>
-        ${task.requirement_file ? `<p style="color:#1D9E75">📎 A requirement file has been attached. Please log in to QTrack to download it.</p>` : ''}
-        <p style="margin-top:20px">Please log in to QTrack to view and start working on your task.</p>
-        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from QTrack. Please do not reply.</p>
+        ${task.requirement_file ? `<p style="color:#1D9E75">📎 A requirement file has been attached. Please log in to iMocha to download it.</p>` : ''}
+        <p style="margin-top:20px">Please log in to iMocha to view and start working on your task.</p>
+        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from iMocha. Please do not reply.</p>
       </div>
     </div>
   `
 });
 
 const taskApproved = (memberName, task, approvedCount) => ({
-  subject: `Task Approved ✅ — ${task.task_name} | QTrack`,
+  subject: `Task Approved ✅ — ${task.task_name} | iMocha`,
   html: `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden">
       <div style="background:#1D9E75;padding:20px 24px">
-        <h2 style="color:#fff;margin:0">QTrack — Task Approved ✅</h2>
+        <h2 style="color:#fff;margin:0">iMocha — Task Approved ✅</h2>
       </div>
       <div style="padding:24px">
         <p style="font-size:15px">Hi <strong>${memberName}</strong>,</p>
@@ -71,18 +71,18 @@ const taskApproved = (memberName, task, approvedCount) => ({
             <td style="padding:10px 12px;color:#1D9E75;font-weight:600">${approvedCount} / ${task.question_count}</td>
           </tr>
         </table>
-        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from QTrack. Please do not reply.</p>
+        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from iMocha. Please do not reply.</p>
       </div>
     </div>
   `
 });
 
 const taskRejected = (memberName, task, feedback) => ({
-  subject: `Changes Needed 🔄 — ${task.task_name} | QTrack`,
+  subject: `Changes Needed 🔄 — ${task.task_name} | iMocha`,
   html: `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden">
       <div style="background:#E24B4A;padding:20px 24px">
-        <h2 style="color:#fff;margin:0">QTrack — Changes Needed 🔄</h2>
+        <h2 style="color:#fff;margin:0">iMocha — Changes Needed 🔄</h2>
       </div>
       <div style="padding:24px">
         <p style="font-size:15px">Hi <strong>${memberName}</strong>,</p>
@@ -101,19 +101,19 @@ const taskRejected = (memberName, task, feedback) => ({
           <p style="font-weight:600;margin:0 0 6px">Reviewer Feedback:</p>
           <p style="margin:0">${feedback}</p>
         </div>
-        <p>Please make the necessary changes and resubmit through QTrack.</p>
-        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from QTrack. Please do not reply.</p>
+        <p>Please make the necessary changes and resubmit through iMocha.</p>
+        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from iMocha. Please do not reply.</p>
       </div>
     </div>
   `
 });
 
 const taskSubmitted = (adminName, memberName, task, roundNumber) => ({
-  subject: `New Submission — ${task.task_name} Round ${roundNumber} | QTrack`,
+  subject: `New Submission — ${task.task_name} Round ${roundNumber} | iMocha`,
   html: `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden">
       <div style="background:#185FA5;padding:20px 24px">
-        <h2 style="color:#fff;margin:0">QTrack — New Submission Received</h2>
+        <h2 style="color:#fff;margin:0">iMocha — New Submission Received</h2>
       </div>
       <div style="padding:24px">
         <p style="font-size:15px">Hi <strong>${adminName}</strong>,</p>
@@ -136,19 +136,19 @@ const taskSubmitted = (adminName, memberName, task, roundNumber) => ({
             <td style="padding:10px 12px">${roundNumber}</td>
           </tr>
         </table>
-        <p>Please log in to QTrack to review the submission.</p>
-        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from QTrack. Please do not reply.</p>
+        <p>Please log in to iMocha to review the submission.</p>
+        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from iMocha. Please do not reply.</p>
       </div>
     </div>
   `
 });
 
 const slaWarning = (memberName, task, daysRemaining) => ({
-  subject: `⚠️ SLA Warning — ${task.task_name} due in ${daysRemaining} day(s) | QTrack`,
+  subject: `⚠️ SLA Warning — ${task.task_name} due in ${daysRemaining} day(s) | iMocha`,
   html: `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden">
       <div style="background:#EF9F27;padding:20px 24px">
-        <h2 style="color:#fff;margin:0">QTrack — SLA Warning ⚠️</h2>
+        <h2 style="color:#fff;margin:0">iMocha — SLA Warning ⚠️</h2>
       </div>
       <div style="padding:24px">
         <p style="font-size:15px">Hi <strong>${memberName}</strong>,</p>
@@ -171,7 +171,7 @@ const slaWarning = (memberName, task, daysRemaining) => ({
             <td style="padding:10px 12px;color:#EF9F27;font-weight:600">${daysRemaining} day(s)</td>
           </tr>
         </table>
-        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from QTrack. Please do not reply.</p>
+        <p style="color:#888;font-size:13px;margin-top:24px">This is an automated message from iMocha. Please do not reply.</p>
       </div>
     </div>
   `

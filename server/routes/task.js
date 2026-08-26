@@ -10,6 +10,37 @@ const { uploadToCloudinary } = require('../middleware/upload');
 const sendEmail = require('../config/sendEmail');
 const { taskAssigned } = require('../config/emailTemplates');
 
+const QUESTION_TYPES = [
+  'MCQ',
+  'True-False',
+  'Fill in the blank',
+  'Multiple Select',
+  'Code based MCQs',
+  'Concept based MCQs',
+  'Senario based MCQs'
+];
+
+const parseQuestionTypes = (value) => {
+  if (Array.isArray(value)) return value.map(type => String(type).trim()).filter(Boolean);
+  if (typeof value !== 'string') return [];
+
+  const trimmedValue = value.trim();
+  if (!trimmedValue) return [];
+
+  if (trimmedValue.startsWith('[')) {
+    try {
+      const parsedValue = JSON.parse(trimmedValue);
+      if (Array.isArray(parsedValue)) {
+        return parsedValue.map(type => String(type).trim()).filter(Boolean);
+      }
+    } catch (_) {
+      return [];
+    }
+  }
+
+  return [trimmedValue];
+};
+
 // ─── HELPER: AUTO CALCULATE SLA ─────────────────────────
 const calculateSLA = (eta) => {
   const today = new Date();
@@ -37,9 +68,18 @@ router.post('/', verifyToken, requireRole('admin', 'superadmin'), uploadRequirem
     eta
   } = req.body;
 
-  if (!assigned_to || !task_name || !client_name || !question_count || !eta || !question_type) {
+  const questionTypes = [...new Set(parseQuestionTypes(question_type))];
+
+  if (!assigned_to || !task_name || !client_name || !question_count || !eta || questionTypes.length === 0) {
     return res.status(400).json({
       error: 'assigned_to, task_name, client_name, question_type, question_count and eta are required'
+    });
+  }
+
+  const invalidQuestionTypes = questionTypes.filter(type => !QUESTION_TYPES.includes(type));
+  if (invalidQuestionTypes.length > 0) {
+    return res.status(400).json({
+      error: `Invalid question type: ${invalidQuestionTypes.join(', ')}`
     });
   }
 
@@ -81,7 +121,7 @@ router.post('/', verifyToken, requireRole('admin', 'superadmin'), uploadRequirem
       ) RETURNING *`,
       [
         req.user.id, assigned_to, task_name, client_name,
-        description || null, question_type, question_count,
+        description || null, questionTypes, question_count,
         final_priority, eta, sla_days, requirement_file
       ]
     );
@@ -126,7 +166,7 @@ router.post('/', verifyToken, requireRole('admin', 'superadmin'), uploadRequirem
 // ─── GET /api/tasks — All tasks (admin/superadmin) ──────
 router.get('/', verifyToken, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const { status, priority, member_id } = req.query;
+    const { status, priority, member_id, overdue } = req.query;
 
     let query = `
       SELECT
@@ -134,6 +174,7 @@ router.get('/', verifyToken, requireRole('admin', 'superadmin'), async (req, res
         u1.name AS assigned_to_name,
         u1.email AS assigned_to_email,
         u2.name AS assigned_by_name,
+        (SELECT MAX(s.submitted_at) FROM submissions s WHERE s.task_id = t.id) AS latest_submission_at,
         CASE
           WHEN NOW() > t.eta AND t.status != 'approved' THEN true
           ELSE false
@@ -164,6 +205,9 @@ router.get('/', verifyToken, requireRole('admin', 'superadmin'), async (req, res
     if (member_id) {
       query += ` AND t.assigned_to = $${paramCount++}`;
       params.push(member_id);
+    }
+    if (overdue === 'true') {
+      query += ` AND NOW() > t.eta AND t.status != 'approved'`;
     }
 
     query += ` ORDER BY t.eta ASC`;
@@ -217,6 +261,7 @@ router.get('/my', verifyToken, requireRole('member'), async (req, res) => {
       SELECT
         t.*,
         u.name AS assigned_by_name,
+        (SELECT MAX(s.submitted_at) FROM submissions s WHERE s.task_id = t.id) AS latest_submission_at,
         CASE
           WHEN NOW() > t.eta AND t.status != 'approved' THEN true
           ELSE false
@@ -253,6 +298,7 @@ router.get('/:id', verifyToken, async (req, res) => {
         u1.name AS assigned_to_name,
         u1.email AS assigned_to_email,
         u2.name AS assigned_by_name,
+        (SELECT MAX(s.submitted_at) FROM submissions s WHERE s.task_id = t.id) AS latest_submission_at,
         CASE
           WHEN NOW() > t.eta AND t.status != 'approved' THEN true
           ELSE false
@@ -341,5 +387,228 @@ router.get('/:id/requirement', verifyToken, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// ─── PATCH /api/tasks/:id/reassign — Superadmin reassigns task ──
+router.patch('/:id/reassign', verifyToken, requireRole('superadmin'), async (req, res) => {
+  const { new_member_id } = req.body
+
+  if (!new_member_id) {
+    return res.status(400).json({ error: 'new_member_id is required' })
+  }
+
+  try {
+    // Get current task
+    const taskResult = await pool.query(
+      `SELECT t.*, 
+        u1.name AS old_member_name,
+        u2.name AS admin_name,
+        u2.id AS admin_id
+       FROM tasks t
+       JOIN users u1 ON t.assigned_to = u1.id
+       JOIN users u2 ON t.assigned_by = u2.id
+       WHERE t.id = $1`,
+      [req.params.id]
+    )
+
+    if (taskResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Task not found' })
+    }
+
+    const task = taskResult.rows[0]
+
+    // Check new member exists and is active
+    const newMember = await pool.query(
+      'SELECT id, name FROM users WHERE id = $1 AND role = $2 AND is_active = true',
+      [new_member_id, 'member']
+    )
+    if (newMember.rows.length === 0) {
+      return res.status(400).json({ error: 'New member not found or inactive' })
+    }
+
+    const newMemberName = newMember.rows[0].name
+
+    // Update task
+    const result = await pool.query(
+      `UPDATE tasks SET assigned_to = $1, status = 'pending', updated_at = NOW()
+       WHERE id = $2 RETURNING *`,
+      [new_member_id, req.params.id]
+    )
+
+    // Notify old member
+    await pool.query(
+      `INSERT INTO notifications (user_id, type, message, task_id)
+       VALUES ($1, 'task_assigned', $2, $3)`,
+      [
+        task.assigned_to,
+        `Your task "${task.task_name}" (${task.client_name}) has been reassigned to ${newMemberName} by Super Admin.`,
+        task.id
+      ]
+    )
+
+    // Notify new member
+    await pool.query(
+      `INSERT INTO notifications (user_id, type, message, task_id)
+       VALUES ($1, 'task_assigned', $2, $3)`,
+      [
+        new_member_id,
+        `You have been assigned a task: "${task.task_name}" for ${task.client_name} — ${task.question_count} questions due by ${new Date(task.eta).toDateString()}`,
+        task.id
+      ]
+    )
+
+    // Notify admin who originally assigned
+    await pool.query(
+      `INSERT INTO notifications (user_id, type, message, task_id)
+       VALUES ($1, 'task_assigned', $2, $3)`,
+      [
+        task.admin_id,
+        `Super Admin reassigned your task "${task.task_name}" from ${task.old_member_name} to ${newMemberName}.`,
+        task.id
+      ]
+    )
+
+    res.json({
+      message: `Task reassigned to ${newMemberName}`,
+      task: result.rows[0]
+    })
+
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ─── PATCH /api/tasks/:id/priority — Override priority ──
+router.patch('/:id/priority', verifyToken, requireRole('superadmin', 'admin'), async (req, res) => {
+  const { priority } = req.body
+
+  if (!['low', 'medium', 'high'].includes(priority)) {
+    return res.status(400).json({ error: 'Priority must be low, medium or high' })
+  }
+
+  const client = await pool.connect()
+
+  try {
+    await client.query('BEGIN')
+
+    const taskResult = await client.query(
+      `SELECT id, task_name, priority, assigned_to, assigned_by
+       FROM tasks
+       WHERE id = $1
+       FOR UPDATE`,
+      [req.params.id]
+    )
+
+    if (taskResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(404).json({ error: 'Task not found' })
+    }
+
+    const currentTask = taskResult.rows[0]
+    const result = await client.query(
+      `UPDATE tasks SET priority = $1, updated_at = NOW()
+       WHERE id = $2 RETURNING *`,
+      [priority, req.params.id]
+    )
+
+    const priorityLabels = { low: 'Low', medium: 'Normal', high: 'Urgent' }
+    const message = `Priority for "${currentTask.task_name}" changed from ${priorityLabels[currentTask.priority]} to ${priorityLabels[priority]}.`
+    const recipients = [...new Set([currentTask.assigned_to, currentTask.assigned_by])]
+      .filter(userId => userId !== req.user.id)
+
+    if (currentTask.priority !== priority && recipients.length > 0) {
+      await client.query(
+        `INSERT INTO notifications (user_id, type, message, task_id)
+         SELECT recipient_id, 'task_assigned', $1, $2
+         FROM unnest($3::int[]) AS recipient_id`,
+        [message, currentTask.id, recipients]
+      )
+    }
+
+    await client.query('COMMIT')
+
+    res.json({
+      message: `Priority updated to ${priorityLabels[priority]}`,
+      task: result.rows[0],
+      notified_users: currentTask.priority === priority ? 0 : recipients.length
+    })
+
+  } catch (err) {
+    await client.query('ROLLBACK')
+    res.status(500).json({ error: err.message })
+  } finally {
+    client.release()
+  }
+})
+// ─── PATCH /api/tasks/:id/eta — Update ETA + recalculate SLA ──
+router.patch('/:id/eta', verifyToken, requireRole('superadmin'), async (req, res) => {
+  const { eta } = req.body
+
+  if (!eta) {
+    return res.status(400).json({ error: 'eta is required' })
+  }
+
+  try {
+    const today = new Date()
+    const etaDate = new Date(eta)
+    const sla_days = Math.ceil((etaDate - today) / (1000 * 60 * 60 * 24))
+
+    if (sla_days < 1) {
+      return res.status(400).json({ error: 'ETA must be at least 1 day from today' })
+    }
+
+    // Get task info for notification
+    const taskInfo = await pool.query(
+      `SELECT t.*, u.name AS member_name
+       FROM tasks t JOIN users u ON t.assigned_to = u.id
+       WHERE t.id = $1`,
+      [req.params.id]
+    )
+
+    if (taskInfo.rows.length === 0) {
+      return res.status(404).json({ error: 'Task not found' })
+    }
+
+    const task = taskInfo.rows[0]
+
+    // Update ETA + SLA
+    const result = await pool.query(
+      `UPDATE tasks SET eta = $1, sla_days = $2, updated_at = NOW()
+       WHERE id = $3 RETURNING *`,
+      [eta, sla_days, req.params.id]
+    )
+
+    // Notify member
+    await pool.query(
+      `INSERT INTO notifications (user_id, type, message, task_id)
+       VALUES ($1, 'task_assigned', $2, $3)`,
+      [
+        task.assigned_to,
+        `Deadline updated for "${task.task_name}" — new deadline: ${new Date(eta).toDateString()} (${sla_days} days remaining)`,
+        task.id
+      ]
+    )
+
+    // Notify admin
+    await pool.query(
+      `INSERT INTO notifications (user_id, type, message, task_id)
+       VALUES ($1, 'task_assigned', $2, $3)`,
+      [
+        task.assigned_by,
+        `Super Admin changed the deadline for "${task.task_name}" to ${new Date(eta).toDateString()}`,
+        task.id
+      ]
+    )
+
+    res.json({
+      message: `Deadline updated to ${new Date(eta).toDateString()} · SLA recalculated to ${sla_days} days`,
+      task: result.rows[0]
+    })
+
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+
 
 module.exports = router;

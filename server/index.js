@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const pool = require('./db/pool');
+const { ensureBootstrapSuperadmin } = require('./db/bootstrapSuperadmin');
 
 const app = express();
 
@@ -20,11 +21,32 @@ app.use('/api/reports',require('./routes/reports'));
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT NOW()');
-    res.json({ status: 'QTrack server running', db: 'connected' });
+    res.json({ status: 'iMocha server running', db: 'connected' });
   } catch (err) {
     res.status(500).json({ status: 'DB connection failed', error: err.message });
   }
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+const startServer = async () => {
+  try {
+    const bootstrap = await ensureBootstrapSuperadmin();
+
+    if (bootstrap.created) {
+      console.log(`Created bootstrap superadmin: ${bootstrap.user.email}`);
+    } else if (bootstrap.reason === 'not-configured') {
+      console.warn(
+        'Bootstrap superadmin is not configured; an empty database will have no login account.'
+      );
+    }
+
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  } catch (error) {
+    console.error(`Server startup failed: ${error.message}`);
+    await pool.end();
+    process.exitCode = 1;
+  }
+};
+
+startServer();

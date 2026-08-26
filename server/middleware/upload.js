@@ -37,7 +37,7 @@ const uploadToCloudinary = (buffer, filename, folder) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         resource_type: 'raw',       // required for Excel files
-        folder: `qtrack/${folder}`,
+        folder: `iMocha/${folder}`,
         public_id: filename,
         use_filename: true,
         unique_filename: true

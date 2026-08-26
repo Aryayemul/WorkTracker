@@ -160,7 +160,7 @@ router.get('/sla', verifyToken, requireRole('admin', 'superadmin'), async (req, 
 // ─── GET /api/reports/tasks ──────────────────────────────
 router.get('/tasks', verifyToken, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const { from, to, member_id } = req.query;
+    const { from, to, member_id, status, overdue } = req.query;
 
     let query = `
       SELECT
@@ -177,12 +177,16 @@ router.get('/tasks', verifyToken, requireRole('admin', 'superadmin'), async (req
         u1.name AS member_name,
         u2.name AS assigned_by_name,
         (SELECT COUNT(*) FROM submissions s WHERE s.task_id = t.id) AS total_rounds,
+        (SELECT MAX(s.submitted_at) FROM submissions s WHERE s.task_id = t.id) AS latest_submission_at,
         CASE
-          WHEN NOW() > t.eta AND t.status != 'approved' THEN true
-          ELSE false
+         WHEN NOW() > t.eta AND t.status != 'approved' THEN true
+         ELSE false
         END AS is_overdue,
-        ROUND(EXTRACT(EPOCH FROM (NOW() - t.eta)) / 86400)
-          FILTER (WHERE NOW() > t.eta AND t.status != 'approved') AS days_overdue
+        CASE
+         WHEN NOW() > t.eta AND t.status != 'approved'
+         THEN ROUND(EXTRACT(EPOCH FROM (NOW() - t.eta)) / 86400)
+         ELSE NULL
+        END AS days_overdue
       FROM tasks t
       JOIN users u1 ON t.assigned_to = u1.id
       JOIN users u2 ON t.assigned_by = u2.id
@@ -207,6 +211,13 @@ router.get('/tasks', verifyToken, requireRole('admin', 'superadmin'), async (req
     if (member_id) {
       query += ` AND t.assigned_to = $${paramCount++}`;
       params.push(member_id);
+    }
+    if (status) {
+      query += ` AND t.status = $${paramCount++}`;
+      params.push(status);
+    }
+    if (overdue === 'true') {
+      query += ` AND NOW() > t.eta AND t.status != 'approved'`;
     }
 
     query += ` ORDER BY t.created_at DESC`;
@@ -264,6 +275,7 @@ router.get('/member/:id', verifyToken, requireRole('admin', 'superadmin'), async
         t.sla_days,
         t.created_at,
         (SELECT COUNT(*) FROM submissions s WHERE s.task_id = t.id) AS revision_rounds,
+        (SELECT MAX(s.submitted_at) FROM submissions s WHERE s.task_id = t.id) AS latest_submission_at,
         CASE
           WHEN NOW() > t.eta AND t.status != 'approved' THEN true
           ELSE false
@@ -284,4 +296,94 @@ router.get('/member/:id', verifyToken, requireRole('admin', 'superadmin'), async
   }
 });
 
+// ─── GET /api/reports/activity — Daily activity ──────────
+router.get('/activity', verifyToken, requireRole('admin', 'superadmin'), async (req, res) => {
+  try {
+    const { range = 'week', member_id } = req.query
+    const days = range === 'month' ? 30 : 7
+
+    const params = []
+    let memberFilter = ''
+
+    if (member_id) {
+      params.push(member_id)
+      memberFilter = `AND assigned_to = $${params.length}`
+    }
+
+    if (req.user.role === 'admin') {
+      params.push(req.user.id)
+      memberFilter += ` AND assigned_by = $${params.length}`
+    }
+
+    // Daily assigned
+    const assigned = await pool.query(`
+      SELECT
+        DATE(created_at) AS date,
+        COUNT(*) AS count
+      FROM tasks
+      WHERE created_at >= NOW() - INTERVAL '${days} days'
+      ${memberFilter}
+      GROUP BY DATE(created_at)
+      ORDER BY date ASC
+    `, params)
+
+    // Daily submitted
+    const submitted = await pool.query(`
+      SELECT
+        DATE(s.submitted_at) AS date,
+        COUNT(*) AS count
+      FROM submissions s
+      JOIN tasks t ON s.task_id = t.id
+      WHERE s.submitted_at >= NOW() - INTERVAL '${days} days'
+      ${member_id ? `AND s.member_id = $1` : ''}
+      ${req.user.role === 'admin' ? `AND t.assigned_by = $${member_id ? 2 : 1}` : ''}
+      GROUP BY DATE(s.submitted_at)
+      ORDER BY date ASC
+    `, member_id ? (req.user.role === 'admin' ? [member_id, req.user.id] : [member_id]) : (req.user.role === 'admin' ? [req.user.id] : []))
+
+    // Daily completed
+    const completed = await pool.query(`
+      SELECT
+        DATE(updated_at) AS date,
+        COUNT(*) AS count
+      FROM tasks
+      WHERE status = 'approved'
+      AND updated_at >= NOW() - INTERVAL '${days} days'
+      ${memberFilter}
+      GROUP BY DATE(updated_at)
+      ORDER BY date ASC
+    `, params)
+
+    // Build date range
+    const dateMap = {}
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date()
+      d.setDate(d.getDate() - i)
+      const key = d.toISOString().split('T')[0]
+      dateMap[key] = { date: key, assigned: 0, submitted: 0, completed: 0 }
+    }
+
+    assigned.rows.forEach(r => {
+      const key = r.date.toISOString().split('T')[0]
+      if (dateMap[key]) dateMap[key].assigned = parseInt(r.count)
+    })
+    submitted.rows.forEach(r => {
+      const key = r.date.toISOString().split('T')[0]
+      if (dateMap[key]) dateMap[key].submitted = parseInt(r.count)
+    })
+    completed.rows.forEach(r => {
+      const key = r.date.toISOString().split('T')[0]
+      if (dateMap[key]) dateMap[key].completed = parseInt(r.count)
+    })
+
+    res.json({
+      range,
+      member_id: member_id || null,
+      daily: Object.values(dateMap)
+    })
+
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
 module.exports = router;
