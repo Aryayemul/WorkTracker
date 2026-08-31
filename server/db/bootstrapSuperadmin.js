@@ -42,13 +42,50 @@ const ensureBootstrapSuperadmin = async () => {
     await client.query('BEGIN');
     await client.query('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
 
-    const countResult = await client.query(
-      'SELECT COUNT(*)::int AS count FROM users'
+    const existingResult = await client.query(
+      `SELECT id, name, email, password_hash, role, is_active
+       FROM users
+       WHERE LOWER(email) = $1`,
+      [config.email]
     );
 
-    if (countResult.rows[0].count > 0) {
+    if (existingResult.rows.length > 0) {
+      const existingUser = existingResult.rows[0];
+
+      if (existingUser.role !== 'superadmin') {
+        throw new Error(
+          'BOOTSTRAP_SUPERADMIN_EMAIL belongs to an account that is not a superadmin'
+        );
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        config.password,
+        existingUser.password_hash
+      );
+      const needsUpdate =
+        existingUser.name !== config.name ||
+        existingUser.email !== config.email ||
+        !existingUser.is_active ||
+        !passwordMatches;
+
+      if (!needsUpdate) {
+        await client.query('COMMIT');
+        return { created: false, updated: false, reason: 'already-configured' };
+      }
+
+      const passwordHash = passwordMatches
+        ? existingUser.password_hash
+        : await bcrypt.hash(config.password, 10);
+      const result = await client.query(
+        `UPDATE users
+         SET name = $1, email = $2, password_hash = $3, is_active = TRUE
+         WHERE id = $4
+         RETURNING id, name, email, role, is_active`,
+        [config.name, config.email, passwordHash, existingUser.id]
+      );
+
       await client.query('COMMIT');
-      return { created: false, reason: 'users-exist' };
+      return { created: false, updated: true, user: result.rows[0] };
     }
 
     const passwordHash = await bcrypt.hash(config.password, 10);
@@ -60,7 +97,7 @@ const ensureBootstrapSuperadmin = async () => {
     );
 
     await client.query('COMMIT');
-    return { created: true, user: result.rows[0] };
+    return { created: true, updated: false, user: result.rows[0] };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

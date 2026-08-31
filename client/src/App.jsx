@@ -30,7 +30,8 @@ import SuperAdminTasks from './pages/superadmin/SuperAdminTasks'
 import SuperAdminReports from './pages/superadmin/SuperAdminReports'
 import SuperAdminMemberDetail from './pages/superadmin/SuperAdminMemberDetail'
 import SuperAdminTaskDetail from './pages/superadmin/SuperAdminTaskDetail'
-import UserManagement from './pages/admin/UserManagement'
+import AdminUserManagement from './pages/admin/UserManagement'
+import SuperAdminUserManagement from './pages/superadmin/UserManagement'
 
 
 function App() {
@@ -50,7 +51,7 @@ function App() {
           <Route path="/admin/workload" element={<ProtectedRoute allowedRoles={['admin']}><MemberWorkload /></ProtectedRoute>} />
           <Route path="/admin/members/:id" element={<ProtectedRoute allowedRoles={['admin']}><MemberDetail /></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={['admin']}><Reports /></ProtectedRoute>} />
-          <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><UserManagement /></ProtectedRoute>} />
+          <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><AdminUserManagement /></ProtectedRoute>} />
 
           {/* Member routes */}
           <Route path="/member" element={<ProtectedRoute allowedRoles={['member']}><MemberDashboard /></ProtectedRoute>} />
@@ -65,6 +66,7 @@ function App() {
           <Route path="/superadmin/admins" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminAdmins /></ProtectedRoute>} />
           <Route path="/superadmin/tasks" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminTasks /></ProtectedRoute>} />
           <Route path="/superadmin/reports" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminReports /></ProtectedRoute>} />
+          <Route path="/superadmin/users" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminUserManagement /></ProtectedRoute>} />
           <Route path="/superadmin/assign" element={<ProtectedRoute allowedRoles={['superadmin']}><AssignTask /></ProtectedRoute>} />
           <Route path="/superadmin/tasks/:id" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminTaskDetail /></ProtectedRoute>} />
 

@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const pool = require('./db/pool');
@@ -31,13 +32,19 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
+    if (!process.env.JWT_SECRET?.trim()) {
+      throw new Error('JWT_SECRET is not configured');
+    }
+
     const bootstrap = await ensureBootstrapSuperadmin();
 
     if (bootstrap.created) {
       console.log(`Created bootstrap superadmin: ${bootstrap.user.email}`);
+    } else if (bootstrap.updated) {
+      console.log(`Updated bootstrap superadmin: ${bootstrap.user.email}`);
     } else if (bootstrap.reason === 'not-configured') {
       console.warn(
-        'Bootstrap superadmin is not configured; an empty database will have no login account.'
+        'Bootstrap superadmin is not configured; the database may have no login account.'
       );
     }
 

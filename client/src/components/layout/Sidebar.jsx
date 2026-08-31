@@ -28,6 +28,7 @@ const superadminLinks = [
   { to: '/superadmin/admins', label: 'All Admins', icon: Users },
   { to: '/superadmin/tasks', label: 'All Tasks', icon: ClipboardList },
   { to: '/superadmin/reports', label: 'Reports', icon: BarChart2 },
+  { to: '/superadmin/users', label: 'Manage Users', icon: Settings },
 ]
 
 const Sidebar = () => {

@@ -6,10 +6,12 @@ import EmptyState from '../../components/ui/EmptyState'
 import Modal from '../../components/ui/Modal'
 import { Search, Plus, UserCheck, UserX } from 'lucide-react'
 import toast from 'react-hot-toast'
+import useAuth from '../../hooks/useAuth'
 
-const ROLES = ['member', 'admin', 'superadmin']
+const ROLES = ['member', 'admin']
 
 const UserManagement = () => {
+  const { user: currentUser } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -33,8 +35,12 @@ const UserManagement = () => {
   useEffect(() => { fetchUsers() }, [])
 
   const handleCreate = async () => {
-    if (!form.name || !form.email || !form.password) {
+    if (!form.name.trim() || !form.email.trim() || !form.password) {
       toast.error('All fields are required')
+      return
+    }
+    if (form.password.length < 8) {
+      toast.error('Password must be at least 8 characters')
       return
     }
     setCreating(true)
@@ -57,7 +63,7 @@ const UserManagement = () => {
       toast.success(`User ${user.is_active ? 'deactivated' : 'activated'}`)
       fetchUsers()
     } catch (err) {
-      toast.error('Failed to update user status')
+      toast.error(err.response?.data?.error || 'Failed to update user status')
     }
   }
 
@@ -80,7 +86,9 @@ const UserManagement = () => {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">User Management</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{users.length} total users</p>
+          <p className="text-sm text-gray-500 mt-0.5">
+            {users.length} total users. Deactivate accounts to preserve task history.
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <div className="relative">
@@ -150,19 +158,24 @@ const UserManagement = () => {
                       {new Date(user.created_at).toLocaleDateString()}
                     </td>
                     <td className="px-5 py-3.5">
-                      <button
-                        onClick={() => handleToggleActive(user)}
-                        className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition font-medium ${
-                          user.is_active
-                            ? 'bg-red-50 text-red-600 hover:bg-red-100'
-                            : 'bg-orange-50 text-orange-600 hover:bg-orange-100'
-                        }`}
-                      >
-                        {user.is_active
-                          ? <><UserX size={13} /> Deactivate</>
-                          : <><UserCheck size={13} /> Activate</>
-                        }
-                      </button>
+                      {user.role === 'superadmin' || user.id === currentUser?.id
+                        ? <span className="text-xs text-gray-400">Protected</span>
+                        : (
+                          <button
+                            onClick={() => handleToggleActive(user)}
+                            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition font-medium ${
+                              user.is_active
+                                ? 'bg-red-50 text-red-600 hover:bg-red-100'
+                                : 'bg-orange-50 text-orange-600 hover:bg-orange-100'
+                            }`}
+                          >
+                            {user.is_active
+                              ? <><UserX size={13} /> Deactivate</>
+                              : <><UserCheck size={13} /> Activate</>
+                            }
+                          </button>
+                        )
+                      }
                     </td>
                   </tr>
                 ))}
@@ -201,6 +214,7 @@ const UserManagement = () => {
               type="password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
+              minLength={8}
               placeholder="••••••••"
               className="w-full px-4 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />

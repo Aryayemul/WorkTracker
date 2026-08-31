@@ -31,8 +31,12 @@ const UserManagement = () => {
   useEffect(() => { fetchUsers() }, [])
 
   const handleCreate = async () => {
-    if (!form.name || !form.email || !form.password) {
+    if (!form.name.trim() || !form.email.trim() || !form.password) {
       toast.error('All fields are required')
+      return
+    }
+    if (form.password.length < 8) {
+      toast.error('Password must be at least 8 characters')
       return
     }
     setCreating(true)
@@ -187,6 +191,7 @@ const UserManagement = () => {
               type="password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
+              minLength={8}
               placeholder="••••••••"
               className="w-full px-4 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
