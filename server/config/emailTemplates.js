@@ -177,4 +177,38 @@ const slaWarning = (memberName, task, daysRemaining) => ({
   `
 });
 
-module.exports = { taskAssigned, taskApproved, taskRejected, taskSubmitted, slaWarning };
+const escapeHtml = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#039;');
+
+const passwordReset = (userName, resetUrl) => ({
+  subject: 'Reset your iMocha password',
+  html: `
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden">
+      <div style="background:#f97316;padding:20px 24px">
+        <h2 style="color:#fff;margin:0">Reset your password</h2>
+      </div>
+      <div style="padding:24px;color:#1f2937">
+        <p style="font-size:15px">Hi <strong>${escapeHtml(userName)}</strong>,</p>
+        <p>We received a request to reset your iMocha password.</p>
+        <p style="margin:24px 0">
+          <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#f97316;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:600">Reset password</a>
+        </p>
+        <p style="font-size:14px">This link expires in 30 minutes and can only be used once.</p>
+        <p style="color:#6b7280;font-size:13px;margin-top:24px">If you did not request this change, you can safely ignore this email.</p>
+      </div>
+    </div>
+  `
+});
+
+module.exports = {
+  taskAssigned,
+  taskApproved,
+  taskRejected,
+  taskSubmitted,
+  slaWarning,
+  passwordReset
+};

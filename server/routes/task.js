@@ -85,7 +85,7 @@ router.post('/', verifyToken, requireRole('admin', 'superadmin'), uploadRequirem
 
   try {
     const memberCheck = await pool.query(
-      'SELECT id, name FROM users WHERE id = $1 AND role = $2 AND is_active = true',
+      'SELECT id, name, email FROM users WHERE id = $1 AND role = $2 AND is_active = true',
       [assigned_to, 'member']
     );
     if (memberCheck.rows.length === 0) {
@@ -137,17 +137,6 @@ router.post('/', verifyToken, requireRole('admin', 'superadmin'), uploadRequirem
         task.id
       ]
     );
-    // Send email to member
-    const memberData = await pool.query(
-    'SELECT name, email FROM users WHERE id = $1',
-    [assigned_to]
-    );
-    if (memberData.rows.length > 0) {
-     const member = memberData.rows[0];
-     const emailTemplate = taskAssigned(member.name, task);
-     await sendEmail(member.email, emailTemplate.subject, emailTemplate.html);
-    }
-
     res.status(201).json({
       message: 'Task assigned successfully',
       task,
@@ -155,6 +144,18 @@ router.post('/', verifyToken, requireRole('admin', 'superadmin'), uploadRequirem
       sla_info: {
         sla_days,
         priority_auto_set: final_priority
+      }
+    });
+
+    // Email is a secondary side effect. Do not keep the assignment request open
+    // while the deployed host waits for an SMTP connection.
+    const member = memberCheck.rows[0];
+    setImmediate(async () => {
+      try {
+        const emailTemplate = taskAssigned(member.name, task);
+        await sendEmail(member.email, emailTemplate.subject, emailTemplate.html);
+      } catch (emailError) {
+        console.error(`Task assignment email failed for task ${task.id}:`, emailError.message);
       }
     });
 

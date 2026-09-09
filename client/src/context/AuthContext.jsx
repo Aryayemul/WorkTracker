@@ -47,8 +47,14 @@ export const AuthProvider = ({ children }) => {
     toast.success('Logged out successfully')
   }
 
+  const updateUser = (updatedUser, token) => {
+    if (token) localStorage.setItem('token', token)
+    localStorage.setItem('user', JSON.stringify(updatedUser))
+    setUser(updatedUser)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, updateUser, loading }}>
       {!loading && children}
     </AuthContext.Provider>
   )

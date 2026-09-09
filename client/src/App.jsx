@@ -5,6 +5,9 @@ import ProtectedRoute from './components/layout/ProtectedRoute'
 
 // Shared
 import Login from './pages/Login'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
+import Profile from './pages/Profile'
 
 // Admin
 import AdminDashboard from './pages/admin/AdminDashboard'
@@ -41,6 +44,8 @@ function App() {
         <Toaster position="top-right" />
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
           {/* Admin routes */}
           <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
@@ -52,12 +57,14 @@ function App() {
           <Route path="/admin/members/:id" element={<ProtectedRoute allowedRoles={['admin']}><MemberDetail /></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={['admin']}><Reports /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><AdminUserManagement /></ProtectedRoute>} />
+          <Route path="/admin/profile" element={<ProtectedRoute allowedRoles={['admin']}><Profile /></ProtectedRoute>} />
 
           {/* Member routes */}
           <Route path="/member" element={<ProtectedRoute allowedRoles={['member']}><MemberDashboard /></ProtectedRoute>} />
           <Route path="/member/tasks" element={<ProtectedRoute allowedRoles={['member']}><MyTasks /></ProtectedRoute>} />
           <Route path="/member/tasks/:id" element={<ProtectedRoute allowedRoles={['member']}><MemberTaskDetail /></ProtectedRoute>} />
           <Route path="/member/notifications" element={<ProtectedRoute allowedRoles={['member']}><MemberNotifications /></ProtectedRoute>} />
+          <Route path="/member/profile" element={<ProtectedRoute allowedRoles={['member']}><Profile /></ProtectedRoute>} />
 
           {/* Super Admin routes */}
           <Route path="/superadmin" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminDashboard /></ProtectedRoute>} />
@@ -69,6 +76,7 @@ function App() {
           <Route path="/superadmin/users" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminUserManagement /></ProtectedRoute>} />
           <Route path="/superadmin/assign" element={<ProtectedRoute allowedRoles={['superadmin']}><AssignTask /></ProtectedRoute>} />
           <Route path="/superadmin/tasks/:id" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminTaskDetail /></ProtectedRoute>} />
+          <Route path="/superadmin/profile" element={<ProtectedRoute allowedRoles={['superadmin']}><Profile /></ProtectedRoute>} />
 
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>

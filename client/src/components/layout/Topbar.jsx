@@ -17,7 +17,7 @@ const Topbar = ({ title }) => {
       const notifs = res.data.notifications || []
       setNotifications(notifs.slice(0, 5))
       setUnreadCount(res.data.unread_count || 0)
-    } catch (err) {
+    } catch {
       // silent fail
     }
   }
@@ -32,10 +32,7 @@ const Topbar = ({ title }) => {
     setShowDropdown(!showDropdown)
   }
 
-  const getNotifRoute = () => {
-    if (user?.role === 'member') return '/member/notifications'
-    return null
-  }
+  const profileRoute = user?.role ? `/${user.role}/profile` : '/login'
 
   return (
     <header className="fixed top-0 left-56 right-0 h-14 bg-white border-b border-gray-100 flex items-center justify-between px-6 z-30">
@@ -120,12 +117,17 @@ const Topbar = ({ title }) => {
         </div>
 
         {/* User info */}
-        <div className="flex items-center gap-2 pl-3 border-l border-gray-100">
+        <button
+          type="button"
+          onClick={() => navigate(profileRoute)}
+          className="flex items-center gap-2 pl-3 border-l border-gray-100 hover:text-primary transition"
+          aria-label="Open my profile"
+        >
           <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium text-xs">
             {user?.name?.charAt(0).toUpperCase()}
           </div>
           <span className="text-sm text-gray-700 font-medium">{user?.name}</span>
-        </div>
+        </button>
       </div>
     </header>
   )

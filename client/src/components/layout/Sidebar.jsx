@@ -3,7 +3,7 @@ import useAuth from '../../hooks/useAuth'
 import {
   LayoutDashboard, ClipboardList, Users,
   BarChart2, BookOpen, LogOut, PlusCircle,
-  Bell, Settings,
+  Bell, Settings, UserCircle,
 } from 'lucide-react'
 
 const adminLinks = [
@@ -13,12 +13,14 @@ const adminLinks = [
   { to: '/admin/workload', label: 'Member Workload', icon: Users },
   { to: '/admin/reports', label: 'Reports', icon: BarChart2 },
   { to: '/admin/users', label: 'Manage Team', icon: Settings },
+  { to: '/admin/profile', label: 'My Profile', icon: UserCircle },
 ]
 
 const memberLinks = [
   { to: '/member', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/member/tasks', label: 'My Tasks', icon: ClipboardList },
   { to: '/member/notifications', label: 'Notifications', icon: Bell },
+  { to: '/member/profile', label: 'My Profile', icon: UserCircle },
 ]
 
 const superadminLinks = [
@@ -29,6 +31,7 @@ const superadminLinks = [
   { to: '/superadmin/tasks', label: 'All Tasks', icon: ClipboardList },
   { to: '/superadmin/reports', label: 'Reports', icon: BarChart2 },
   { to: '/superadmin/users', label: 'Manage Users', icon: Settings },
+  { to: '/superadmin/profile', label: 'My Profile', icon: UserCircle },
 ]
 
 const Sidebar = () => {
